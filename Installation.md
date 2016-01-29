@@ -4,9 +4,10 @@ The installation consists of the following steps:
  * Copy python scripts
  * install and configure asterisk
  * install and configure apache2
+ * install and configure telewall apps
 
 
-# Configure ATA
+# Configure Cisco ATA
 ## Quick installation
 You should start with the configuration file `SPA232D_1.4.0.cfg` in the directory `ATA`.
 
