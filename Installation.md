@@ -1,7 +1,7 @@
 The installation consists of the following steps:
 
  * Configure Cisco ATA
- * Copy python scripts
+ * Configure Raspberry Pi
  * install and configure asterisk
  * install and configure apache2
  * install and configure telewall apps
@@ -97,3 +97,143 @@ Remote access allows to configure the ATA over the "INTERNET" port.
 
 ### Connect cables
 Connect the cables, you can use the ETHERNET Port of the ATA to connect the raspberry pi. The ATA uses DHCP to configure the IP address.
+
+
+Install Raspbian according to:
+https://www.raspberrypi.org/documentation/installation/installing-images/README.md
+
+Connect a monitor, keyboard and network with the Pi and boot it up. Make the following settings on first boot. You can also configure it later with: `sudo raspi-config`
+
+
+- Expand Filesystem
+- Change User Password
+- in `Boot Options` select `B1 Console`
+& in `Wait for Netwerok at Boot` select `Fast Boot`
+& In `9 Advanced Options` activate `SSH`
+
+
+
+
+### static IP address
+The ATA should be able to reach asterisk with a static ip IPv4 address.
+
+
+
+Edit the file `/etc/network/interfaces` an.
+
+
+
+    auto eth0
+    allow-hotplug eth0
+    iface eth0 inet manual
+
+    # telewall static ip address:
+    auto eth0:0
+    allow-hotplug eth0:0
+    iface eth0:0 inet static
+        address 192.168.15.50
+        netmask 255.255.255.0
+
+
+
+### SSH
+You may disconnect your screen and keyboard and work over ssh now.
+
+
+
+### Timezone and languages
+
+Run: `sudo dpkg-reconfigure tzdata` and select “Europe”,  “Zurich”.
+
+You may configure more languages with `sudo dpkg-reconfigure locales`.
+
+### Copy the python scripts
+Copy the files from the folder `telewall` to `/telewall`.
+
+    sudo mkdir -p /telewall
+    sudo chown -R pi:pi /telewall
+    sudo cp -r /media/USB-Stick /telewall
+
+
+
+
+### Compile and install asterisk
+
+Upgrade linux: `sudo apt-get update && sudo apt-get upgrade -y && sudo reboot`
+
+**Note**: It is not adviced to install asterisk using the debian package manager, as there are often old versions. Asterisk 13.6 or newer is required.
+
+
+Download asterisk:
+
+    mkdir -p ~/src/asterisk
+    cd ~/src/asterisk
+    wget http://downloads.asterisk.org/pub/telephony/asterisk/releases/asterisk-13.6.0.tar.gz
+    tar -xvzf asterisk-13.6.0.tar.gz
+    cd ~/src/asterisk/asterisk-13.6*
+
+Install dependencies:
+
+
+    sudo apt-get install build-essential libjansson-dev dahdi-linux libncurses5-dev libssl-dev libxml2-dev libsqlite3-dev sqlite3   uuid-dev vim-nox libnewt-dev python-dev
+
+
+
+Compile Asterisk:
+
+    ./configure
+    make
+
+You may add more modules with `menuselect`:
+
+    make menuselect
+
+
+Install asterisk with sample configs:
+
+    sudo make install
+    sudo make config
+    sudo make samples
+
+
+Create a user:
+
+sudo adduser --disabled-password --gecos "" asterisk
+sudo chown -R asterisk:asterisk  /etc/asterisk/
+
+Load the audio drivers:
+
+    sudo modprobe snd_pcm_oss
+
+Append to the file `/etc/modules` the line:
+
+    snd_pcm_oss
+
+### Smoke Test
+
+You can now test asterisk with:
+
+    sudo service asterisk stop
+    sudo /usr/sbin/asterisk -cvvv
+
+
+### Cronjob
+Run `crontab /telewall/etc/crontab`
+
+
+### Asterisk configuration
+Install the telewall asterisk configuration:
+
+    sudo mv /etc/asterisk /tmp/asterisk-default
+    sudo ln -s /telewall/etc/asterisk /etc/asterisk
+
+Create the databases:
+
+    sudo touch /var/log/asterisk/master.db
+    sudo sqlite3 /var/log/asterisk/master.db < /telewall/db-schema-asterisk.sql
+
+
+Start asterisk manually to check for errors and then as a service:
+
+    sudo /usr/sbin/asterisk -cvvv
+    sudo service asterisk start
